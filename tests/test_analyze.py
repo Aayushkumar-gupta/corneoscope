@@ -11,7 +11,6 @@ from corneoscope.pipeline.analyze import (
     LONG_CLAUSE_CHARS,
     analyze_pages,
     label_clause,
-    load_model,
 )
 from corneoscope.schemas.document import PageText
 
@@ -171,19 +170,32 @@ def test_needs_an_api_key(with_model):
 def test_a_missing_model_is_reported(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "MODEL_PATH", tmp_path / "missing.joblib")
 
-    response = analyze(CONTRACT)
+    with TestClient(app, headers=client.headers) as started:
+        response = started.post(
+            "/api/v1/analyze", files={"file": ("contract.pdf", CONTRACT)}
+        )
+        health = started.get("/health")
 
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "model_not_available"
+    assert health.status_code == 200
 
 
-def test_the_model_is_loaded_once_from_its_file(model, tmp_path, monkeypatch):
+def test_the_model_is_loaded_once_at_startup(model, tmp_path, monkeypatch):
     path = tmp_path / "clause-model-v2.joblib"
     model.save(path)
     monkeypatch.setattr(settings, "MODEL_PATH", path)
 
-    try:
-        assert get_model() is get_model()
-        assert get_model().thresholds.tolist() == model.thresholds.tolist()
-    finally:
-        load_model.cache_clear()
+    with TestClient(app, headers=client.headers) as started:
+        loaded = app.state.clause_model
+        first = started.post(
+            "/api/v1/analyze", files={"file": ("contract.pdf", CONTRACT)}
+        )
+        second = started.post(
+            "/api/v1/analyze", files={"file": ("contract.pdf", CONTRACT)}
+        )
+        assert app.state.clause_model is loaded
+
+    assert loaded.thresholds.tolist() == model.thresholds.tolist()
+    assert first.status_code == second.status_code == 200
+    assert app.state.clause_model is None

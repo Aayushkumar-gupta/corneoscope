@@ -1,6 +1,4 @@
 import asyncio
-from functools import cache
-from pathlib import Path
 
 from corneoscope.classify.labels import LABELS
 from corneoscope.classify.model import ClauseModel
@@ -21,11 +19,6 @@ REVIEW_MARGIN = 0.1
 # 99.7% of CUAD training paragraphs are shorter. A longer clause usually means the
 # splitter missed a boundary, so it holds several clauses.
 LONG_CLAUSE_CHARS = 4000
-
-
-@cache
-def load_model(path: Path) -> ClauseModel:
-    return ClauseModel.load(path)
 
 
 def label_clause(
