@@ -4,6 +4,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # The clause model loads only with the version that trained it.
+      - dependency-name: scikit-learn
 
   - package-ecosystem: github-actions
     directory: /

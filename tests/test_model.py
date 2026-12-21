@@ -1,3 +1,7 @@
+import pytest
+import sklearn.base
+from sklearn.exceptions import InconsistentVersionWarning
+
 from corneoscope.classify.labels import LABELS
 from corneoscope.classify.model import THRESHOLD_GRID, ClauseModel
 
@@ -52,6 +56,20 @@ def test_saved_model_predicts_the_same(tmp_path):
     model.save(path)
 
     assert ClauseModel.load(path).predict(texts) == model.predict(texts)
+
+
+# pytest turns every warning into an error (pyproject.toml). Outside tests this one
+# is only printed, so ignore it here to prove load() refuses the model by itself.
+@pytest.mark.filterwarnings("ignore::sklearn.exceptions.InconsistentVersionWarning")
+def test_a_model_from_another_scikit_learn_version_is_refused(tmp_path, monkeypatch):
+    texts, labels = training_data()
+    path = tmp_path / "model.joblib"
+    monkeypatch.setattr(sklearn.base, "__version__", "0.0.1")
+    ClauseModel().fit(texts, labels).save(path)
+    monkeypatch.undo()
+
+    with pytest.raises(InconsistentVersionWarning):
+        ClauseModel.load(path)
 
 
 def test_a_label_in_one_sentence_of_a_long_text_is_found():

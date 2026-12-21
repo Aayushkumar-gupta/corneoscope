@@ -1,11 +1,13 @@
 """Clause model v2: two logistic regressions per label, one on the whole text and one
 on each sentence, over TF-IDF word and character features."""
 
+import warnings
 from collections.abc import Sequence
 from pathlib import Path
 
 import joblib
 import numpy as np
+from sklearn.exceptions import InconsistentVersionWarning
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.multiclass import OneVsRestClassifier
@@ -141,5 +143,8 @@ class ClauseModel:
     @staticmethod
     def load(path: Path) -> "ClauseModel":
         # A joblib file is a pickle and can run code when loaded, so only load
-        # models trained here.
-        return joblib.load(path)
+        # models trained here. A model saved by another scikit-learn version can
+        # score differently without failing, so refuse it instead of a warning.
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", InconsistentVersionWarning)
+            return joblib.load(path)
