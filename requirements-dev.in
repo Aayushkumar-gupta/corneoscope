@@ -1,6 +1,6 @@
 -c requirements.txt
 -r requirements.in
-httpx2==2.16.0
+httpx2==2.18.1
 pip-tools==7.7.0
 pre-commit==4.7.0
 pytest==9.2.0

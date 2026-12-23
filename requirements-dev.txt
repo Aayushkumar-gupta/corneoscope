@@ -45,9 +45,9 @@ h11==0.16.0
     #   -c requirements.txt
     #   httpcore2
     #   uvicorn
-httpcore2==2.16.0
+httpcore2==2.18.1
     # via httpx2
-httpx2==2.16.0
+httpx2==2.18.1
     # via -r requirements-dev.in
 identify==2.6.20
     # via pre-commit
