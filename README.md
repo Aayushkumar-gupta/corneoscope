@@ -56,6 +56,21 @@ uvicorn corneoscope.main:app --reload
 
 API docs are at http://localhost:8000/docs.
 
+## Run with Docker
+
+The image holds the code only. The key comes from `.env` and the model from a
+mounted folder, as on the server:
+
+```bash
+docker build -t corneoscope .
+docker run --rm -p 8080:8080 --env-file .env \
+  -e MODEL_PATH=/models/clause-model-v2.joblib \
+  -v "$PWD/models:/models:ro" corneoscope
+```
+
+API docs are at http://localhost:8080/docs. The server refuses to start without
+`API_KEY`, or with a model saved by another scikit-learn version.
+
 ## Authentication
 
 Every `/api/v1` route needs the key from `API_KEY` in an `Authorization: Bearer`
@@ -329,7 +344,7 @@ carries an `X-Request-ID` header with the same ID:
 | 415 | `unsupported_media_type` | Not a PDF, PNG or JPEG; `/analyze` takes PDFs only |
 | 422 | `unreadable_document` | PDF is damaged or password protected |
 | 500 | `internal_error` | Unexpected server error; details are logged, never returned |
-| 503 | `model_not_available` | `/analyze` was called before the clause model was trained |
+| 503 | `model_not_available` | No clause model at `MODEL_PATH` |
 
 Quote the `request_id` when reporting a problem; the server log records the same ID.
 
@@ -343,6 +358,65 @@ ruff format --check .
 
 The pre-commit hooks run Ruff and the whitespace checks on every commit. To run
 them on all files: `pre-commit run --all-files`.
+
+## Dependencies
+
+`requirements.in` and `requirements-dev.in` list the packages this project uses
+directly. `requirements.txt` and `requirements-dev.txt` are generated from them and
+pin every package, including the ones those depend on, so a laptop, CI and the
+Docker image install the same versions. After changing an `.in` file, regenerate
+both:
+
+```bash
+pip-compile --allow-unsafe --strip-extras requirements.in -o requirements.txt
+pip-compile --allow-unsafe --strip-extras requirements-dev.in -o requirements-dev.txt
+pip install -r requirements-dev.txt
+```
+
+scikit-learn changes only together with retraining the clause model, so Dependabot
+skips it.
+
+## Deploy
+
+Every push to `main` that passes the tests is deployed to Google Cloud Run by the
+`deploy` job in `.github/workflows/ci.yml`:
+
+1. GitHub signs in to Google Cloud with Workload Identity Federation, so no
+   long-lived key is stored in GitHub.
+2. The job builds the Docker image, tagged with the commit, and pushes it to
+   Artifact Registry.
+3. `gcloud run services replace` applies `deploy/service.yaml`: 1 vCPU, 1 GiB, at
+   most one instance, scaling to zero when idle.
+4. The job calls `/health` on the live service and fails if it does not answer.
+
+On the server, the clause model is read from a Cloud Storage bucket mounted at
+`/models`, and `API_KEY` comes from Secret Manager. To ship a retrained model,
+upload it to the bucket and deploy again.
+
+First-time setup runs once in Cloud Shell, in a project with billing linked.
+Upload `models/clause-model-v2.joblib` and `deploy/setup-gcp.sh` to the Cloud Shell
+home folder, then:
+
+```bash
+PROJECT_ID=your-project-id bash setup-gcp.sh
+```
+
+It enables the APIs, creates the image repository, the private model bucket, the
+API key secret, one service account for the service and one for deploys, and the
+sign-in that only `main` of this repository can use. It prints the API key once
+and the values for the variables below.
+
+The job is skipped until the repository variables below are set (Settings,
+Secrets and variables, Actions, Variables). None of them is a secret.
+
+| Variable | What it holds |
+| --- | --- |
+| `GCP_PROJECT_ID` | Google Cloud project ID |
+| `GCP_REGION` | Cloud Run and Artifact Registry region, such as `us-central1` |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | Full name of the GitHub provider in the identity pool |
+| `GCP_DEPLOY_SERVICE_ACCOUNT` | Service account the deploy job acts as |
+| `GCP_RUN_SERVICE_ACCOUNT` | Service account the running service acts as |
+| `GCP_MODEL_BUCKET` | Bucket that holds `clause-model-v2.joblib` |
 
 ## License
 
