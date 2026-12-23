@@ -124,7 +124,7 @@ python-dotenv==1.2.4
     # via
     #   -c requirements.txt
     #   pydantic-settings
-python-multipart==0.0.33
+python-multipart==0.0.37
     # via
     #   -c requirements.txt
     #   -r requirements.in
