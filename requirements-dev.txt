@@ -130,7 +130,7 @@ python-multipart==0.0.33
     #   -r requirements.in
 pyyaml==6.0.5
     # via pre-commit
-ruff==0.17.3
+ruff==0.17.8
     # via -r requirements-dev.in
 scikit-learn==1.9.1
     # via
